@@ -24,10 +24,17 @@
     const message = document.querySelector("#message");
     const result = document.querySelector("#result");
     const topicLabels = { delivery: "Доставка", pricing: "Стоимость", other: "Другое" };
+    const openedAsFile = window.location.protocol === "file:";
     let latestRequest = 0;
+
+    if (openedAsFile) {
+      result.textContent = "Страница открыта как файл. Запустите node server.mjs в папке проекта и откройте http://127.0.0.1:3000.";
+      form.querySelector('button[type="submit"]').disabled = true;
+    }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (openedAsFile) return;
       const requestNumber = ++latestRequest;
       result.textContent = "Разбираем заявку…";
 
