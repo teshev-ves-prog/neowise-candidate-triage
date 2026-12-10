@@ -18,18 +18,56 @@
     <textarea id="message" rows="4"></textarea>
     <button type="submit">Разобрать заявку</button>
   </form>
-  <pre id="result" aria-live="polite"></pre>
+  <pre id="result" role="status"></pre>
   <script type="module">
     const form = document.querySelector("form");
+    const message = document.querySelector("#message");
     const result = document.querySelector("#result");
+    const topicLabels = { delivery: "Доставка", pricing: "Стоимость", other: "Другое" };
+    const openedAsFile = window.location.protocol === "file:";
+    let latestRequest = 0;
+
+    if (openedAsFile) {
+      result.textContent = "Страница открыта как файл. Запустите node server.mjs в папке проекта и откройте http://127.0.0.1:3000.";
+      form.querySelector('button[type="submit"]').disabled = true;
+    }
+
+    message.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing || openedAsFile) return;
+
+      event.preventDefault();
+      if (!event.repeat) form.requestSubmit();
+    });
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const reply = await fetch("/api/triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: document.querySelector("#message").value }),
-      });
-      result.textContent = JSON.stringify(await reply.json(), null, 2);
+      if (openedAsFile) return;
+      const requestNumber = ++latestRequest;
+      result.textContent = "Разбираем заявку…";
+
+      try {
+        const reply = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: message.value }),
+        });
+        const data = await reply.json();
+        if (requestNumber !== latestRequest) return;
+
+        if (reply.ok && data.status === "ready") {
+          result.textContent = `Тема — ${topicLabels[data.topic]}\n\n${data.draft}`;
+        } else if (reply.ok && data.status === "manual_review") {
+          result.textContent = "Нужна ручная проверка. Проверьте текст заявки и подготовьте ответ.";
+        } else if (data.status === "invalid_input") {
+          result.textContent = "Введите текст заявки.";
+        } else {
+          throw new Error("Не удалось обработать заявку");
+        }
+      } catch {
+        if (requestNumber === latestRequest) {
+          result.textContent = "Не удалось обработать заявку. Повторите попытку.";
+        }
+      }
     });
   </script>
 </body>
