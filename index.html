@@ -32,6 +32,13 @@
       form.querySelector('button[type="submit"]').disabled = true;
     }
 
+    message.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing || openedAsFile) return;
+
+      event.preventDefault();
+      if (!event.repeat) form.requestSubmit();
+    });
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (openedAsFile) return;
